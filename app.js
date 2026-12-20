@@ -266,7 +266,7 @@ function renderSettings() {
   const saveBtn = h('button', { class: 'btn btn-primary', onclick: async () => {
     const u = url.value.trim(), t = tok.value.trim();
     if (!URL_RE.test(u)) return toast('URL ต้องเป็นลิงก์ Web App ที่ลงท้ายด้วย /exec');
-    if (t.length < 16) return toast('Token สั้นเกินไป (ดูได้จากฟังก์ชัน showToken ใน Apps Script)');
+    if (!t) return toast('กรุณากรอก Token');
     S.config = { url: u, token: t }; S.lastError = ''; persist(['config']);
     if (!navigator.onLine) { toast('บันทึกแล้ว จะ Sync เมื่อกลับมาออนไลน์'); return renderHome(); }
     saveBtn.disabled = true; saveBtn.textContent = 'กำลังทดสอบ…';
