@@ -1,11 +1,13 @@
 {
   "name": "Vocab Tiles Lab",
   "short_name": "VocabTiles",
+  "description": "ท่องคำศัพท์แบบ SRS ใช้งานออฟไลน์ได้",
+  "lang": "th",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f7fb",
-  "theme_color": "#4f46e5",
+  "background_color": "#f6f5ff",
+  "theme_color": "#f6f5ff",
   "icons": [
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
