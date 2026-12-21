@@ -18,6 +18,7 @@ const MODES = [
   { id: 'cloze', ico: '✍️', name: 'Cloze', desc: 'เติมคำในประโยค รองรับรูปผันคำ' },
   { id: 'clash', ico: '⚔️', name: 'Synonym Clash', desc: 'แยกคู่คำหน้าตาคล้าย/เคยสับสน' },
   { id: 'spell', ico: '⌨️', name: 'Spelling', desc: 'พิมพ์สะกดเอง พร้อมใบ้สลับตัวอักษร' },
+  { id: 'pic_flash', name: 'แฟลชการ์ดภาพ', ico: '🖼️', desc: 'ดูรูปแล้วกดเลือกคำศัพท์' },
   { id: 'audio', ico: '🎧', name: 'Audio-First', desc: 'ฟังเสียงก่อนเลือกความหมาย' }
 ];
 const MODE_MAP = Object.fromEntries(MODES.map(m => [m.id, m]));
@@ -714,6 +715,66 @@ function exportCSV() {
   });
   downloadFile(`vocab-tiles-${nowISO().slice(0, 10)}.csv`, '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
   toast('ส่งออก CSV สำเร็จ');
+}
+function buildPicFlashChoices(target, pool) {
+  const distractors = shuffle(pool.filter(x => x.id !== target.id)).slice(0, 3);
+  return shuffle([target, ...distractors]);
+}
+function renderPicFlashMode(item, pool, onAnswered) {
+  let flipped = false;
+  let pickedId = null;
+  const startedAt = Date.now();
+  const choices = buildPicFlashChoices(item, pool);
+
+  const mediaEl = h('div', { class: 'study-media pic-flash-media', onclick: () => { flipped = !flipped; updateFlip(); } },
+    item.image_ref && /^https?:\/\//i.test(item.image_ref)
+      ? h('img', { src: item.image_ref, alt: item.word })
+      : (item.image_ref || '🖼️')
+  );
+
+  const flipNote = h('p', { class: 'study-sub' }, 'แตะที่รูปเพื่อพลิกดูคำใบ้ / แตะเลือกคำด้านล่าง');
+
+  const choiceButtons = choices.map((opt, idx) => {
+    const btn = h('button', {
+      type: 'button',
+      class: 'choice-btn',
+      onclick: () => {
+        if (pickedId) return;
+        pickedId = opt.id;
+        const isCorrect = opt.id === item.id;
+        const elapsedMs = Date.now() - startedAt;
+
+        choiceButtons.forEach((b, i) => {
+          b.disabled = true;
+          const cand = choices[i];
+          if (cand.id === item.id) b.classList.add('is-ok');
+          else if (cand.id === opt.id && !isCorrect) b.classList.add('is-bad');
+        });
+
+        onAnswered({ item, mode: 'pic_flash', isCorrect, responseMs: elapsedMs, pickedId: opt.id });
+      }
+    },
+      h('span', { class: 'kbd' }, String(idx + 1)),
+      h('span', {}, opt.word)
+    );
+    return btn;
+  });
+
+  function updateFlip() {
+    flipNote.textContent = flipped
+      ? `${item.pos || ''} · ${item.meaning_th || ''}`
+      : 'แตะที่รูปเพื่อพลิกดูคำใบ้ / แตะเลือกคำด้านล่าง';
+  }
+
+  return h('section', { class: 'card' },
+    h('div', { class: 'row-between' },
+      h('span', { class: 'chip chip-primary' }, '🖼️ แฟลชการ์ดภาพ'),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-xs', onclick: () => { flipped = !flipped; updateFlip(); } }, 'พลิกดูใบ้')
+    ),
+    mediaEl,
+    flipNote,
+    h('div', { class: 'choices' }, ...choiceButtons)
+  );
 }
 
 /* ===== Navigation ===== */
