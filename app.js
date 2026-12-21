@@ -1616,4 +1616,454 @@ function renderActivePlay() {
       { label: 'คำอธิบาย (EN)', val: it.definition_en ? maskWordInSentence(it.definition_en, it.word) : (it.collocation ? maskWordInSentence(it.collocation, it.word) : 'ไม่มีคำอธิบาย'), open: false }
     ];
     const grid = h('div', { class: 'clue-grid' }, clues.map(cl => {
-      const tile = h('button', { class: 
+      const tile = h('button', { class: `clue-tile ${cl.open ? 'revealed' : ''}`, type: 'button' });
+      const drawTile = () => {
+        if (cl.open) {
+          tile.classList.add('revealed');
+          tile.replaceChildren(h('span', { class: 'clue-label' }, cl.label), cl.isMedia && cl.val ? renderMediaEl(cl.val, 'thumb', { pos: it.pos, word: it.word }) : h('span', {}, cl.val || 'ไม่มีภาพ'));
+        } else {
+          tile.replaceChildren(h('span', { class: 'clue-label' }, 'แผ่นป้ายปิดอยู่'), h('span', {}, `แตะเพื่อเปิด: ${cl.label}`));
+        }
+      };
+      drawTile();
+      tile.addEventListener('click', () => {
+        if (cl.open || s.answered) return;
+        cl.open = true; s.hinted = true; drawTile();
+      });
+      return tile;
+    }));
+    const distractors = pickSmartDistractors(it, s.pool, 3, x => x.word, s.stats);
+    s.lastDistractorIds = distractors.map(d => d.id);
+    const opts = shuffle([it, ...distractors]);
+    const btns = [];
+    opts.forEach((opt, i) => {
+      const b = h('button', { class: 'choice-btn', onclick: () => {
+        if (s.answered) return;
+        const ok = opt.id === it.id;
+        btns.forEach(x => { x.btn.disabled = true; if (x.id === it.id) x.btn.classList.add('is-ok'); });
+        if (!ok) b.classList.add('is-bad');
+        showConfidenceStep(ok, ok ? '' : opt.id, ok ? `ถูกต้อง! ${it.word} = ${it.meaning_th}` : `คำตอบที่ถูกคือ “${it.word}” (${it.meaning_th})`, ok ? 'alert-ok' : 'alert-bad');
+      } }, h('span', { class: 'kbd' }, i + 1), opt.word);
+      btns.push({ btn: b, id: opt.id });
+    });
+    bodyCard.append(h('p', { class: 'study-sub' }, 'แตะเปิดแผ่นป้ายให้น้อยที่สุด แล้วทายคำศัพท์'), grid, h('div', { class: 'choices' }, btns.map(x => x.btn)));
+    S.keys = e => { const i = Number(e.key) - 1; if (!s.answered && i >= 0 && i < btns.length) btns[i].btn.click(); };
+
+  } else if (s.mode === 'meaning' || s.mode === 'audio') {
+    const distractors = pickSmartDistractors(it, s.pool, 3, x => x.meaning_th || x.image_ref, s.stats);
+    s.lastDistractorIds = distractors.map(d => d.id);
+    const opts = shuffle([it, ...distractors]);
+    const btns = [];
+    opts.forEach((opt, i) => {
+      const label = opt.meaning_th || opt.image_ref || opt.word;
+      const b = h('button', { class: 'choice-btn', onclick: () => {
+        if (s.answered) return;
+        const ok = opt.id === it.id;
+        btns.forEach(x => { x.btn.disabled = true; if (x.id === it.id) x.btn.classList.add('is-ok'); });
+        if (!ok) b.classList.add('is-bad');
+        showConfidenceStep(ok, ok ? '' : opt.id, ok ? `ถูกต้อง! ${it.word} — ${it.meaning_th}` : `คำตอบคือ “${it.word}” = ${it.meaning_th}`, ok ? 'alert-ok' : 'alert-bad');
+      } }, h('span', { class: 'kbd' }, i + 1), label);
+      btns.push({ btn: b, id: opt.id });
+    });
+    if (s.mode === 'audio') {
+      bodyCard.append(
+        h('p', { class: 'study-sub' }, 'ฟังเสียงให้ดี แล้วเลือกความหมายที่ถูกต้อง'),
+        h('div', { class: 'text-center' }, h('button', { class: 'btn btn-primary', onclick: () => speakWord(it) }, '🔊 เล่นเสียงอีกครั้ง')),
+        h('div', { class: 'choices mt-2' }, btns.map(x => x.btn))
+      );
+    } else {
+      bodyCard.append(
+        it.image_ref ? renderMediaEl(it.image_ref, 'study-media', { pos: it.pos, word: it.word }) : null,
+        h('p', { class: 'study-term' }, it.word),
+        h('p', { class: 'study-sub' }, [it.pos, getLevel(it)].filter(Boolean).join(' · ') || 'เลือกความหมายที่ถูกต้อง'),
+        h('div', { class: 'choices' }, btns.map(x => x.btn))
+      );
+    }
+    S.keys = e => { const i = Number(e.key) - 1; if (!s.answered && i >= 0 && i < btns.length) btns[i].btn.click(); };
+
+  } else if (s.mode === 'cloze' || s.mode === 'clash') {
+    const distractors = pickSmartDistractors(it, s.pool, 3, x => x.word, s.stats);
+    s.lastDistractorIds = distractors.map(d => d.id);
+    const opts = shuffle([it, ...distractors]);
+    const btns = [];
+    opts.forEach((opt, i) => {
+      const b = h('button', { class: 'choice-btn', onclick: () => {
+        if (s.answered) return;
+        const ok = opt.id === it.id;
+        btns.forEach(x => { x.btn.disabled = true; if (x.id === it.id) x.btn.classList.add('is-ok'); });
+        if (!ok) b.classList.add('is-bad');
+        showConfidenceStep(ok, ok ? '' : opt.id, ok ? `ถูกต้อง! ${it.word} (${it.meaning_th})` : `คำตอบคือ “${it.word}” (${it.meaning_th})`, ok ? 'alert-ok' : 'alert-bad');
+      } }, h('span', { class: 'kbd' }, i + 1), opt.word);
+      btns.push({ btn: b, id: opt.id });
+    });
+    if (s.mode === 'cloze') {
+      const masked = it.example ? maskWordInSentence(it.example, it.word) : '';
+      const hasBlank = masked.includes('______');
+      bodyCard.append(
+        h('p', { class: 'study-sub' }, hasBlank ? 'เลือกคำที่เติมลงในช่องว่างได้ถูกต้อง' : 'คำนี้ยังไม่มีประโยคตัวอย่าง — เลือกจากความหมาย/คำอธิบาย'),
+        h('div', { class: 'cloze-box' }, hasBlank ? masked : (it.definition_en ? maskWordInSentence(it.definition_en, it.word) : it.meaning_th)),
+        h('div', { class: 'choices' }, btns.map(x => x.btn))
+      );
+    } else {
+      bodyCard.append(
+        h('p', { class: 'study-sub' }, '⚔️ แยกคำที่คล้ายกันให้ถูก'),
+        h('div', { class: 'cloze-box' }, it.meaning_th || it.definition_en || it.example),
+        h('div', { class: 'choices' }, btns.map(x => x.btn))
+      );
+    }
+    S.keys = e => { const i = Number(e.key) - 1; if (!s.answered && i >= 0 && i < btns.length) btns[i].btn.click(); };
+
+  } else if (s.mode === 'spell') {
+    const inp = h('input', { type: 'text', placeholder: 'พิมพ์คำศัพท์ภาษาอังกฤษ…', autocomplete: 'off', spellcheck: 'false' });
+    const submitBtn = h('button', { class: 'btn btn-primary btn-block mt-1', type: 'button', onclick: () => {
+      if (s.answered) return;
+      const ans = normWord(inp.value);
+      if (!ans) return toast('กรุณาพิมพ์คำตอบก่อน');
+      const ok = ans === normWord(it.word);
+      inp.disabled = true; submitBtn.disabled = true;
+      showConfidenceStep(ok, ok ? '' : 'typo:' + ans, ok ? `สะกดถูกต้อง! ${it.word}` : `คำที่ถูกคือ “${it.word}” (คุณพิมพ์: ${inp.value})`, ok ? 'alert-ok' : 'alert-bad');
+    } }, 'ตรวจคำตอบ');
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitBtn.click(); } });
+    bodyCard.append(
+      it.image_ref ? renderMediaEl(it.image_ref, 'study-media', { pos: it.pos, word: it.word }) : null,
+      h('p', { class: 'study-term' }, it.meaning_th || '(ดูภาพด้านบน)'),
+      it.pos ? h('p', { class: 'study-sub' }, it.pos) : null,
+      inp, submitBtn
+    );
+    setTimeout(() => inp.focus(), 60);
+  }
+
+  bodyCard.append(
+    h('div', { class: 'row-between mt-2' }, hintBtn, skipForgotBtn),
+    hintBox, feedback, confArea
+  );
+  render(head, bodyCard);
+}
+
+function commitConfidence(confidence, isCorrect, chosenId) {
+  const s = S.session; if (!s || !s.current) return;
+  const it = s.queue.shift();
+  const attempt = {
+    attempt_id: 'att_' + uid(),
+    session_id: s.id,
+    item_id: it.id,
+    mode: s.mode,
+    is_correct: isCorrect ? '1' : '0',
+    confidence_tag: confidence,
+    response_ms: String(Math.max(0, s.answerMs)),
+    distractor_ids: (s.lastDistractorIds || []).join(','),
+    chosen_id: chosenId || '',
+    hinted: s.hinted ? '1' : '0',
+    timestamp: nowISO()
+  };
+
+  let srsNote = '';
+  if (!s.practice) {
+    const res = applySRS(it.id, s.mode, isCorrect, confidence, s.answerMs, s.hinted);
+    srsNote = res.note;
+    if (srsNote === 'misconception') toast('บันทึกเป็น "เข้าใจผิด" — จะทวนใหม่ใน 5 นาที');
+  }
+
+  S.logs.push(attempt);
+  if (S.logs.length > MAX_LOCAL_LOGS) S.logs = S.logs.slice(-MAX_LOCAL_LOGS);
+  queueOutbox('logs', attempt.attempt_id);
+  persist(['progress', 'logs', 'outbox']);
+
+  s.results.push({ item: it, isCorrect, confidence, ms: s.answerMs, hinted: s.hinted, note: srsNote });
+  if (!isCorrect || confidence === 'forgot') {
+    s.queue.push(it);
+  } else {
+    s.done++;
+  }
+  nextPlayCard();
+}
+
+function renderSessionReview() {
+  const s = S.session;
+  const totalAns = s.results.length;
+  const okCount = s.results.filter(r => r.isCorrect).length;
+  const acc = totalAns ? Math.round((okCount / totalAns) * 100) : 0;
+  const misCount = s.results.filter(r => r.note === 'misconception').length;
+  const slowOk = s.results.filter(r => r.isCorrect && r.ms >= SLOW_MS).length;
+
+  render(
+    h('section', { class: 'card text-center' },
+      h('p', { class: 'empty-ico' }, acc >= 80 ? '🌟' : acc >= 50 ? '👍' : '💪'),
+      h('h2', {}, 'จบรอบแล้ว!'),
+      h('div', { class: 'grid-3 mt-1' },
+        h('div', { class: 'kpi ok' }, h('span', { class: 'val' }, `${acc}%`), h('span', { class: 'lbl' }, 'ความแม่นยำ')),
+        h('div', { class: 'kpi warn' }, h('span', { class: 'val' }, String(slowOk)), h('span', { class: 'lbl' }, 'ถูกแต่ช้า')),
+        h('div', { class: 'kpi bad' }, h('span', { class: 'val' }, String(misCount)), h('span', { class: 'lbl' }, 'เข้าใจผิด'))
+      ),
+      h('div', { class: 'row mt-2' },
+        h('button', { class: 'btn btn-primary grow', onclick: () => { S.session = null; syncNavActive(); renderPlayHub(); sync({ silent: true }); } }, 'กลับหน้าเล่น'),
+        h('button', { class: 'btn btn-soft grow', onclick: () => { S.session = null; goTab('stats'); sync({ silent: true }); } }, 'ดูสถิติ')
+      )
+    ),
+    h('section', { class: 'card' },
+      h('h3', {}, 'สรุปรายคำในรอบนี้'),
+      s.results.map(r => h('div', { class: 'ledger-row' },
+        h('div', {}, h('strong', {}, r.item.word), h('span', { class: 'muted small' }, ` — ${r.item.meaning_th}`)),
+        h('span', { class: `chip ${r.note === 'misconception' ? 'chip-bad' : r.isCorrect ? (r.confidence === 'guess' ? 'chip-info' : 'chip-ok') : 'chip-due'}` },
+          r.note === 'misconception' ? 'เข้าใจผิด' : !r.isCorrect ? 'ผิด' : r.confidence === 'guess' ? 'เดาถูก' : `${(r.ms / 1000).toFixed(1)}s`
+        )
+      ))
+    )
+  );
+  sync({ silent: true });
+}
+
+/* ===== TAB 4: สถิติและแดชบอร์ด ===== */
+function renderStats() {
+  const items = activeItems();
+  const byId = new Map(S.items.map(i => [i.id, i]));
+  let learn = 0, rev = 0, mast = 0, risk = 0;
+  items.forEach(it => {
+    const st = getItemBestStatus(it.id);
+    if (st === 'Mastered') mast++;
+    else if (st === 'Review') rev++;
+    else learn++;
+    if (isItemAtRisk(it.id)) risk++;
+  });
+
+  const modeBars = MODES.map(m => {
+    const ls = S.logs.filter(l => l.mode === m.id);
+    const ok = ls.filter(l => String(l.is_correct) === '1').length;
+    const pct = ls.length ? Math.round((ok / ls.length) * 100) : 0;
+    const fill = h('div', { class: `stat-bar-fill ${pct < 50 ? 'bad' : pct < 75 ? 'warn' : ''}` });
+    fill.style.width = `${pct}%`;
+    return h('div', { class: 'stat-bar-row' },
+      h('div', { class: 'row-between tiny' }, h('span', {}, `${m.ico} ${m.name}`), h('span', { class: 'muted' }, ls.length ? `${ok}/${ls.length} (${pct}%)` : 'ยังไม่มีข้อมูล')),
+      h('div', { class: 'stat-bar-track' }, fill)
+    );
+  });
+
+  const slowMap = new Map();
+  S.logs.forEach(l => {
+    const t = Number(l.response_ms) || 0;
+    if (String(l.is_correct) === '1' && t >= SLOW_MS) {
+      const prev = slowMap.get(l.item_id) || { sum: 0, n: 0 };
+      slowMap.set(l.item_id, { sum: prev.sum + t, n: prev.n + 1 });
+    }
+  });
+  const slowList = [...slowMap.entries()].map(([id, v]) => ({ item: byId.get(id), avg: v.sum / v.n, n: v.n }))
+    .filter(x => x.item).sort((a, b) => b.avg - a.avg).slice(0, 8);
+
+  const misLogs = S.logs.filter(l => String(l.is_correct) === '0' && l.confidence_tag === 'sure');
+  const guessLogs = S.logs.filter(l => String(l.is_correct) === '1' && l.confidence_tag === 'guess');
+  const pairStats = buildConfusionStats().pairCount;
+  const pairs = [...pairStats.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, cnt]) => {
+    const [a, b] = k.split('||');
+    return { a: byId.get(a), b: byId.get(b), cnt };
+  }).filter(p => p.a && p.b);
+
+  const ledgerSeg = h('div', { class: 'seg' },
+    [['all', 'ทั้งหมด'], ['mis', `เข้าใจผิด (${misLogs.length})`], ['guess', `เดาถูก (${guessLogs.length})`], ['pairs', `คู่สับสน (${pairs.length})`]]
+      .map(([v, label]) => h('button', { class: S.statsLedgerFilter === v ? 'active' : '', onclick: () => { S.statsLedgerFilter = v; renderStats(); } }, label))
+  );
+  const ledgerBody = [];
+  if (S.statsLedgerFilter === 'pairs') {
+    pairs.forEach(p => ledgerBody.push(h('div', { class: 'ledger-row' },
+      h('span', {}, `${p.a.word} ↔ ${p.b.word}`),
+      h('span', { class: 'chip chip-bad' }, `สับสน ${p.cnt} ครั้ง`)
+    )));
+  } else {
+    let list = S.statsLedgerFilter === 'mis' ? misLogs
+      : S.statsLedgerFilter === 'guess' ? guessLogs
+      : [...misLogs, ...guessLogs];
+    list = list.slice(-20).reverse();
+    list.forEach(l => {
+      const it = byId.get(l.item_id);
+      if (!it) return;
+      const isMis = String(l.is_correct) === '0' && l.confidence_tag === 'sure';
+      ledgerBody.push(h('div', { class: 'ledger-row' },
+        h('div', {}, h('strong', {}, it.word), h('span', { class: 'muted tiny' }, ` · ${MODE_MAP[l.mode] ? MODE_MAP[l.mode].name : l.mode}`)),
+        h('span', { class: `chip ${isMis ? 'chip-bad' : 'chip-info'}` }, isMis ? 'เข้าใจผิด' : 'เดาถูก')
+      ));
+    });
+  }
+
+  const days = [];
+  for (let i = 13; i >= 0; i--) {
+    const dt = new Date(Date.now() - i * 86400000);
+    const key = dt.toISOString().slice(0, 10);
+    days.push({ key, label: `${dt.getDate()}/${dt.getMonth() + 1}`, total: 0, ok: 0 });
+  }
+  const dayMap = new Map(days.map(d => [d.key, d]));
+  S.logs.forEach(l => {
+    const d = dayMap.get(str(l.timestamp).slice(0, 10));
+    if (d) { d.total++; if (String(l.is_correct) === '1') d.ok++; }
+  });
+  const maxTot = Math.max(5, ...days.map(d => d.total));
+  const W = 560, H = 170, PL = 28, PR = 12, PT = 14, PB = 28;
+  const plotW = W - PL - PR, plotH = H - PT - PB;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'trend-svg' });
+  [0, 50, 100].forEach(pct => {
+    const y = PT + plotH * (1 - pct / 100);
+    svg.append(svgEl('line', { x1: PL, y1: y, x2: W - PR, y2: y, stroke: '#e2e8f0', 'stroke-width': 1 }));
+    svg.append(svgEl('text', { x: 2, y: y + 4, fill: '#64748b', 'font-size': 9 }, `${pct}%`));
+  });
+  const stepX = plotW / days.length;
+  const pts = [];
+  days.forEach((d, idx) => {
+    const x = PL + idx * stepX + stepX / 2;
+    const bh = (d.total / maxTot) * plotH;
+    svg.append(svgEl('rect', { x: x - 8, y: PT + plotH - bh, width: 16, height: bh, rx: 3, fill: '#cbd5e1' }));
+    if (idx % 2 === 0 || idx === days.length - 1) {
+      svg.append(svgEl('text', { x, y: H - 8, fill: '#64748b', 'font-size': 9, 'text-anchor': 'middle' }, d.label));
+    }
+    if (d.total > 0) {
+      const py = PT + plotH * (1 - d.ok / d.total);
+      pts.push({ x, y: py });
+    }
+  });
+  if (pts.length > 1) {
+    svg.append(svgEl('polyline', {
+      fill: 'none', stroke: '#059669', 'stroke-width': 2.2,
+      points: pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+    }));
+  }
+  pts.forEach(p => svg.append(svgEl('circle', { cx: p.x, cy: p.y, r: 3.2, fill: '#059669' })));
+
+  render(
+    h('section', { class: 'card' },
+      h('h2', {}, 'ภาพรวมความก้าวหน้า'),
+      h('div', { class: 'grid-kpi mt-1' },
+        h('div', { class: 'kpi' }, h('span', { class: 'val' }, String(items.length)), h('span', { class: 'lbl' }, 'คำทั้งหมด')),
+        h('div', { class: 'kpi' }, h('span', { class: 'val' }, String(learn)), h('span', { class: 'lbl' }, 'Learning')),
+        h('div', { class: 'kpi info' }, h('span', { class: 'val' }, String(rev)), h('span', { class: 'lbl' }, 'Review')),
+        h('div', { class: 'kpi ok' }, h('span', { class: 'val' }, String(mast)), h('span', { class: 'lbl' }, 'Mastered')),
+        h('div', { class: 'kpi bad' }, h('span', { class: 'val' }, String(risk)), h('span', { class: 'lbl' }, 'เสี่ยงลืม'))
+      )
+    ),
+    h('section', { class: 'card' }, h('h3', {}, 'แนวโน้ม 14 วันล่าสุด (แท่ง = จำนวนครั้ง · เส้นเขียว = % ถูก)'), h('div', { class: 'chart-wrap mt-1' }, svg)),
+    h('section', { class: 'card' }, h('h3', {}, 'ความแม่นยำรายโหมด'), modeBars),
+    h('section', { class: 'card' },
+      h('h3', {}, 'ตอบถูกแต่ช้า (≥ 5 วินาที)'),
+      slowList.length ? slowList.map(x => h('div', { class: 'ledger-row' },
+        h('span', {}, `${x.item.word} (${x.item.meaning_th})`),
+        h('span', { class: 'chip chip-due' }, `เฉลี่ย ${(x.avg / 1000).toFixed(1)} วิ`)
+      )) : h('p', { class: 'muted small mb-0' }, 'ยังไม่มีคำที่ตอบถูกช้า')
+    ),
+    h('section', { class: 'card' },
+      h('h3', {}, 'Error & Guess Ledger'),
+      ledgerSeg,
+      ledgerBody.length ? ledgerBody : h('p', { class: 'muted small mb-0' }, 'ยังไม่มีรายการในหมวดนี้')
+    )
+  );
+}
+
+/* ===== TAB 5: ตั้งค่า + ชุดคำตัวอย่าง ===== */
+function loadSampleDeck() {
+  const now = nowISO();
+  let deck = activeDecks().find(d => d.id === 'deck_sample_v3');
+  if (!deck) {
+    deck = { id: 'deck_sample_v3', name: 'Sample: Academic & Confusables', description: 'ชุดตัวอย่างสำหรับทดลองเล่นครบทั้ง 7 โหมด', created_at: now, updated_at: now, deleted: '0' };
+    S.decks.push(deck); queueOutbox('decks', deck.id);
+  }
+  const samples = [
+    ['affect', 'v.', 'ส่งผลกระทบต่อ', 'to produce a change in someone or something', 'affect the outcome', 'Sleep loss can affect your memory.', '⚡', 'level:medium,confusable'],
+    ['effect', 'n.', 'ผลลัพธ์, ผลกระทบ', 'a result or consequence of an action', 'side effect', 'The new policy had a positive effect.', '🎯', 'level:medium,confusable'],
+    ['economic', 'adj.', 'เกี่ยวกับเศรษฐกิจ', 'related to trade, industry, or money', 'economic growth', 'The country faces economic challenges.', '📈', 'level:medium,confusable'],
+    ['economical', 'adj.', 'ประหยัด, คุ้มค่า', 'using no more than necessary', 'economical car', 'This lamp is very economical to run.', '💡', 'level:medium,confusable'],
+    ['resilient', 'adj.', 'ยืดหยุ่น, ฟื้นตัวเร็ว', 'able to recover quickly from hardship', 'resilient community', 'Plants here are resilient to drought.', '🌱', 'level:medium,academic'],
+    ['mitigate', 'v.', 'บรรเทา, ลดความรุนแรง', 'to make something less severe or painful', 'mitigate the risk', 'Trees help mitigate urban heat.', '🛡️', 'level:hard,academic'],
+    ['ambiguous', 'adj.', 'คลุมเครือ, กำกวม', 'having more than one possible meaning', 'ambiguous answer', 'His reply was somewhat ambiguous.', '🌫️', 'level:hard,academic'],
+    ['pragmatic', 'adj.', 'เน้นใช้งานจริง', 'dealing with things sensibly and realistically', 'pragmatic approach', 'We need a pragmatic plan for the project.', '🧭', 'level:hard,academic'],
+    ['carry', 'v.', 'ถือ, ขน, นำพา', 'to hold and move something', 'carry out', 'She carried the box up the stairs.', '📦', 'level:easy'],
+    ['scarce', 'adj.', 'หายาก, ขาดแคลน', 'insufficient for demand', 'scarce resource', 'Clean water became scarce in summer.', '🏜️', 'level:medium,academic'],
+    ['abundant', 'adj.', 'อุดมสมบูรณ์, มีมากมาย', 'existing in large quantities', 'abundant supply', 'The island has abundant wildlife.', '🌿', 'level:medium,academic'],
+    ['vivid', 'adj.', 'ชัดเจน, สดใส', 'producing clear images in the mind', 'vivid memory', 'I have a vivid memory of that trip.', '🎨', 'level:easy,academic']
+  ];
+  let added = 0;
+  samples.forEach(([word, pos, meaning_th, definition_en, collocation, example, image_ref, tags]) => {
+    if (activeItems().some(i => normWord(i.word) === normWord(word))) return;
+    const it = {
+      id: 'it_' + uid(), deck_id: deck.id, word, pos, meaning_th, definition_en, collocation,
+      example, image_ref, audio_ref: '', tags, created_at: now, updated_at: now, deleted: '0'
+    };
+    S.items.push(it); queueOutbox('items', it.id); added++;
+  });
+  persist(['decks', 'items', 'outbox']);
+  toast(added ? `เพิ่มชุดคำตัวอย่างแล้ว ${added} คำ` : 'มีชุดคำตัวอย่างครบแล้ว');
+}
+
+function renderSettings() {
+  const urlIn = h('input', { type: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://script.google.com/macros/s/…/exec', value: S.config.url });
+  const tokIn = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'กรอก Token ของคุณ', value: S.config.token });
+  const enrichChk = h('input', { type: 'checkbox', checked: !!S.config.autoEnrich });
+  const eyeBtn = h('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => { tokIn.type = tokIn.type === 'password' ? 'text' : 'password'; } }, '👁');
+  const saveBtn = h('button', { class: 'btn btn-primary grow', onclick: async () => {
+    const u = str(urlIn.value), t = str(tokIn.value);
+    if (!URL_RE.test(u)) return toast('URL ต้องเป็นลิงก์ Web App ที่ลงท้ายด้วย /exec');
+    if (!t) return toast('กรุณากรอก Token');
+    S.config = { url: u, token: t, autoEnrich: !!enrichChk.checked }; S.lastError = ''; persist(['config']);
+    if (!navigator.onLine) return toast('บันทึกแล้ว จะ Sync เมื่อออนไลน์');
+    saveBtn.disabled = true; saveBtn.textContent = 'กำลังทดสอบ…';
+    await sync();
+    saveBtn.disabled = false; saveBtn.textContent = 'บันทึกและทดสอบ Sync';
+  } }, 'บันทึกและทดสอบ Sync');
+
+  const last = S.lastSync ? new Date(S.lastSync).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'ยังไม่เคย';
+  render(
+    h('section', { class: 'card' },
+      h('h2', {}, 'เชื่อมต่อ Google Sheets (API v3)'),
+      h('p', { class: 'muted small' }, 'เก็บเฉพาะในเครื่องนี้ ไม่ถูกอัปโหลดขึ้น GitHub · ใช้งานออฟไลน์ได้แม้ไม่เชื่อมต่อ'),
+      h('div', { class: 'field' }, h('label', {}, 'Web App URL'), urlIn, h('p', { class: 'hint' }, 'Apps Script → Deploy → Web app (ลงท้าย /exec)')),
+      h('div', { class: 'field' }, h('label', {}, 'Token'), h('div', { class: 'input-row' }, tokIn, eyeBtn), h('p', { class: 'hint' }, 'ต้องตรงกับค่า API_TOKEN ใน Script Properties (แนะนำ 16 ตัวขึ้นไป)')),
+      h('label', { class: 'check-row' }, enrichChk, 'เติมช่องว่างอัตโนมัติในชีต (definition_en, collocation, example, audio_ref, tags, image_ref)'),
+      h('div', { class: 'row' },
+        saveBtn,
+        h('button', { class: 'btn btn-sm', onclick: () => sync() }, '⟳ Sync'),
+        h('button', { class: 'btn btn-soft btn-sm', onclick: () => sync({ enrichOnly: true }) }, '✨ เติมช่องว่าง')
+      ),
+      h('p', { class: 'muted tiny mt-1 mb-0' }, `Sync ล่าสุด: ${last} · คิวรอส่ง: ${pendingCount()} รายการ`),
+      S.lastError ? h('p', { class: 'alert alert-bad' }, S.lastError) : null
+    ),
+    h('section', { class: 'card' },
+      h('h3', {}, 'เครื่องมือข้อมูล'),
+      h('div', { class: 'row mt-1' },
+        h('button', { class: 'btn btn-soft btn-sm', onclick: loadSampleDeck }, '✨ เพิ่มชุดคำตัวอย่าง 12 คำ'),
+        h('button', { class: 'btn btn-sm', onclick: exportJSON }, '⬇ สำรอง JSON'),
+        h('button', { class: 'btn btn-sm', onclick: exportCSV }, '⬇ ส่งออก CSV')
+      )
+    ),
+    h('section', { class: 'card' },
+      h('h3', {}, 'ล้างข้อมูลในเครื่อง'),
+      h('p', { class: 'muted small' }, 'ข้อมูลบนชีตไม่หาย แต่รายการที่ยังไม่ Sync และรูปในเครื่อง (IndexedDB) จะถูกล้าง'),
+      h('button', { class: 'btn btn-danger btn-sm', onclick: async () => {
+        const n = pendingCount();
+        if (!confirm(n ? `ยังมี ${n} รายการที่รอส่ง Sync จะหายถาวร ยืนยันไหม?` : 'ยืนยันล้างข้อมูลในเครื่องทั้งหมด?')) return;
+        LS.clearAll();
+        try { await IDB.clear(); } catch {}
+        location.reload();
+      } }, 'ล้างข้อมูลในเครื่อง')
+    ),
+    h('p', { class: 'version' }, `Vocab Tiles Lab v${APP_VERSION}`)
+  );
+}
+
+/* ===== Boot ===== */
+document.querySelectorAll('#bottomNav .nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => goTab(btn.dataset.tab, { clearDeck: btn.dataset.tab === 'decks', clearImport: true }));
+});
+$('netStatus').addEventListener('click', () => sync());
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'Escape' && S.session) return exitGame();
+  if (S.keys) S.keys(e);
+});
+window.addEventListener('online', () => { updateStatus(); if (pendingCount()) sync({ silent: true }); });
+window.addEventListener('offline', () => updateStatus());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && navigator.onLine && pendingCount()) sync({ silent: true });
+});
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+updateStatus();
+goTab('decks');
+if (S.config.url && S.config.token && navigator.onLine) sync({ silent: true });
