@@ -1,5 +1,5 @@
 /* Vocab Tiles Lab — sw.js v3 */
-const CACHE = 'vtl-v3';
+const CACHE = 'vtl-v4';
 const ASSETS = [
   './',
   './index.html',
