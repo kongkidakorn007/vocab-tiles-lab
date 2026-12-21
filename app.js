@@ -189,6 +189,60 @@ function scrambleWord(w) {
   if (out.join('') === chars.join('')) out = chars.reverse();
   return out.join(' ');
 }
+function isImageRef(ref) {
+  const s = str(ref).trim();
+  if (!s) return false;
+  return /^(https?:\/\/|data:image\/|\.?\/?assets\/|\.\.?\/)/i.test(s) ||
+    /\.(png|jpe?g|webp|gif|avif|svg)(\?.*)?$/i.test(s);
+}
+
+function resolveImageSrc(ref) {
+  const s = str(ref).trim();
+  if (!s) return '';
+  if (/^(https?:\/\/|data:image\/)/i.test(s)) return s;
+  return s.replace(/^\.?\//, '');
+}
+
+/**
+ * สร้าง element แสดงภาพจาก image_ref
+ * - ถ้าเป็น path รูป (เช่น assets/vocab/absurd.webp) จะสร้าง <img>
+ * - ถ้าโหลดไม่ขึ้น (onerror) จะซ่อน <img> แล้วสลับไปแสดง fallbackEmoji หรือตัวอักษรย่อแทน
+ */
+function createVocabMediaEl(itemOrRef, opts = {}) {
+  const className = opts.className || 'study-media';
+  const fallbackEmoji = opts.fallbackEmoji || '🖼️';
+  const altText = opts.alt || (typeof itemOrRef === 'object' ? str(itemOrRef?.word) : '');
+
+  const rawRef = typeof itemOrRef === 'object'
+    ? (itemOrRef?.image_ref || itemOrRef?.image_url || '')
+    : itemOrRef;
+
+  const wrap = h('div', { class: className });
+  const fallbackEl = h('span', { class: 'media-fallback', 'aria-hidden': 'true' }, fallbackEmoji);
+
+  if (!isImageRef(rawRef)) {
+    const txt = str(rawRef).trim() || fallbackEmoji;
+    fallbackEl.textContent = txt;
+    wrap.append(fallbackEl);
+    return wrap;
+  }
+
+  const img = h('img', {
+    src: resolveImageSrc(rawRef),
+    alt: altText,
+    loading: opts.eager ? 'eager' : 'lazy',
+    decoding: 'async'
+  });
+
+  fallbackEl.hidden = true;
+  img.addEventListener('error', () => {
+    img.hidden = true;
+    fallbackEl.hidden = false;
+  }, { once: true });
+
+  wrap.append(img, fallbackEl);
+  return wrap;
+}
 
 /* ===== State + Auto-migrate v2 → v3 ===== */
 function migrateLegacyIfNeeded() {
