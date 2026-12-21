@@ -147,12 +147,23 @@ function getLevel(it) {
   const found = parseTags(it.tags).find(t => t.startsWith('level:'));
   return found ? found.slice(6) : '';
 }
+const IRREGULAR_FORMS = {
+  be: ['am', 'is', 'are', 'was', 'were', 'been', 'being'],
+  go: ['goes', 'went', 'gone', 'going'],
+  do: ['does', 'did', 'done', 'doing'],
+  have: ['has', 'had', 'having'],
+  carry: ['carries', 'carried', 'carrying'],
+  study: ['studies', 'studied', 'studying'],
+  try: ['tries', 'tried', 'trying']
+};
+
 function maskWordInSentence(sentence, word) {
   const s = str(sentence), w = str(word);
   if (!s || !w) return s;
+  const lowerW = w.toLowerCase();
+  const variants = new Set([lowerW, ...(IRREGULAR_FORMS[lowerW] || [])]);
   const parts = w.split(/\s+/).map(p => {
     const lower = p.toLowerCase();
-    let stem = lower;
     if (lower.length > 3 && lower.endsWith('y') && !/[aeiou]y$/.test(lower)) {
       return escapeRegex(lower.slice(0, -1)) + '(?:y|ies|ied|ying)';
     }
@@ -163,9 +174,11 @@ function maskWordInSentence(sentence, word) {
       const last = lower.slice(-1);
       return escapeRegex(lower) + '(?:' + escapeRegex(last) + '?(?:ed|ing|er|est)|s|es)?';
     }
-    return escapeRegex(stem) + '(?:s|es|ed|ing|er|est|ly|d)?';
+    return escapeRegex(lower) + '(?:s|es|ed|ing|er|est|ly|d)?';
   });
-  const re = new RegExp('\\b' + parts.join('\\s+') + '\\b', 'gi');
+  variants.add(parts.join('\\s+'));
+  const pattern = [...variants].map(v => v.includes('\\') ? v : escapeRegex(v)).join('|');
+  const re = new RegExp('\\b(?:' + pattern + ')\\b', 'gi');
   return s.replace(re, '______');
 }
 function scrambleWord(w) {
@@ -764,7 +777,7 @@ function renderDecks() {
       listWrap.replaceChildren(h('section', { class: 'card empty' },
         h('p', { class: 'empty-ico' }, '📭'),
         h('p', { class: 'muted' }, 'ยังไม่มีชุดคำศัพท์ สร้างชุดใหม่ เพิ่มคำ หรือโหลดชุดตัวอย่างได้ในแท็บตั้งค่า'),
-        h('div', { class: 'row', style: '' },
+                h('div', { class: 'row' },
           h('button', { class: 'btn btn-primary btn-sm', onclick: () => { loadSampleDeck(); renderDecks(); } }, '✨ เพิ่มชุดคำตัวอย่าง 12 คำ')
         )
       ));
@@ -1154,12 +1167,16 @@ function renderImport() {
   );
 }
 function importFullBackup(obj) {
+  const progObj = asObj(obj.srs_progress);
   applyPull({
     decks: asArr(obj.decks), vocab_items: asArr(obj.vocab_items),
-    srs_progress: Object.values(asObj(obj.srs_progress)), attempt_logs: asArr(obj.attempt_logs)
+    srs_progress: Object.values(progObj), attempt_logs: asArr(obj.attempt_logs)
   });
   asArr(obj.decks).forEach(d => d && d.id && queueOutbox('decks', d.id));
   asArr(obj.vocab_items).forEach(i => i && i.id && queueOutbox('items', i.id));
+  Object.values(progObj).forEach(p => {
+    if (p && p.item_id) queueOutbox('progress', pKey(str(p.item_id), str(p.mode) || 'meaning'));
+  });
   persist();
   toast('นำเข้าข้อมูลสำรองเรียบร้อย');
 }
@@ -1774,17 +1791,17 @@ function renderStats() {
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'trend-svg' });
   [0, 50, 100].forEach(pct => {
     const y = PT + plotH * (1 - pct / 100);
-    svg.append(svgEl('line', { x1: PL, y1: y, x2: W - PR, y2: y, stroke: '#263554', 'stroke-width': 1 }));
-    svg.append(svgEl('text', { x: 2, y: y + 4, fill: '#94a3b8', 'font-size': 9 }, `${pct}%`));
+    svg.append(svgEl('line', { x1: PL, y1: y, x2: W - PR, y2: y, stroke: '#e2e8f0', 'stroke-width': 1 }));
+    svg.append(svgEl('text', { x: 2, y: y + 4, fill: '#64748b', 'font-size': 9 }, `${pct}%`));
   });
   const stepX = plotW / days.length;
   const pts = [];
   days.forEach((d, idx) => {
     const x = PL + idx * stepX + stepX / 2;
     const bh = (d.total / maxTot) * plotH;
-    svg.append(svgEl('rect', { x: x - 8, y: PT + plotH - bh, width: 16, height: bh, rx: 3, fill: '#334155' }));
+    svg.append(svgEl('rect', { x: x - 8, y: PT + plotH - bh, width: 16, height: bh, rx: 3, fill: '#cbd5e1' }));
     if (idx % 2 === 0 || idx === days.length - 1) {
-      svg.append(svgEl('text', { x, y: H - 8, fill: '#94a3b8', 'font-size': 9, 'text-anchor': 'middle' }, d.label));
+      svg.append(svgEl('text', { x, y: H - 8, fill: '#64748b', 'font-size': 9, 'text-anchor': 'middle' }, d.label));
     }
     if (d.total > 0) {
       const py = PT + plotH * (1 - d.ok / d.total);
@@ -1793,11 +1810,11 @@ function renderStats() {
   });
   if (pts.length > 1) {
     svg.append(svgEl('polyline', {
-      fill: 'none', stroke: '#10b981', 'stroke-width': 2.2,
+      fill: 'none', stroke: '#059669', 'stroke-width': 2.2,
       points: pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
     }));
   }
-  pts.forEach(p => svg.append(svgEl('circle', { cx: p.x, cy: p.y, r: 3.2, fill: '#10b981' })));
+  pts.forEach(p => svg.append(svgEl('circle', { cx: p.x, cy: p.y, r: 3.2, fill: '#059669' })));
 
   render(
     h('section', { class: 'card' },
