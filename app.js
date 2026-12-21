@@ -189,6 +189,53 @@ function scrambleWord(w) {
   if (out.join('') === chars.join('')) out = chars.reverse();
   return out.join(' ');
 }
+/* ===== Media Helpers (Safe Image + Emoji Fallback) ===== */
+const FAILED_IMAGE_URLS = new Set();
+
+function isImageRefUrl(ref) {
+  const s = str(ref);
+  if (!s) return false;
+  return /^(https?:\/\/|data:image\/|\.{0,2}\/|assets\/)/i.test(s) ||
+    /\.(webp|png|jpe?g|gif|svg|avif)(\?.*)?$/i.test(s);
+}
+
+function fallbackEmojiByPos(pos) {
+  const p = str(pos).toLowerCase();
+  if (p.includes('v')) return '⚡';
+  if (p.includes('adj')) return '✨';
+  if (p.includes('adv')) return '🧭';
+  return '📘';
+}
+
+function renderVocabMediaEl(container, item, opts = {}) {
+  if (!container || !item) return;
+  const ref = str(item.image_ref);
+  const fallbackEmoji = opts.fallbackEmoji || fallbackEmojiByPos(item.pos);
+
+  container.classList.remove('is-fallback');
+  container.innerHTML = '';
+
+  if (!ref || !isImageRefUrl(ref) || FAILED_IMAGE_URLS.has(ref)) {
+    container.classList.add('is-fallback');
+    container.textContent = ref && !isImageRefUrl(ref) ? ref : fallbackEmoji;
+    return;
+  }
+
+  const img = document.createElement('img');
+  img.src = ref;
+  img.alt = str(item.word);
+  img.loading = 'lazy';
+  img.decoding = 'async';
+
+  img.addEventListener('error', () => {
+    FAILED_IMAGE_URLS.add(ref);
+    container.classList.add('is-fallback');
+    container.innerHTML = '';
+    container.textContent = fallbackEmoji;
+  }, { once: true });
+
+  container.appendChild(img);
+}
 
 /* ===== State + Auto-migrate v2 → v3 ===== */
 function migrateLegacyIfNeeded() {
