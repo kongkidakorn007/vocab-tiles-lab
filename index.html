@@ -1,39 +1,53 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="referrer" content="no-referrer">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f5ff">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131228">
-  <meta name="mobile-web-app-capable" content="yes">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; font-src 'self'; base-uri 'self'; form-action 'self';">
+  <meta name="theme-color" content="#0b1120">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="VocabTiles">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Vocab Tiles Lab</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
-  <link rel="apple-touch-icon" href="icon-512.png">
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-512.png">
+  <link rel="apple-touch-icon" href="./icon-512.png">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <img src="icon-512.png" alt="" width="32" height="32">
-      <span>Vocab Tiles</span>
+      <img src="./icon-512.png" alt="Vocab Tiles Lab" class="brand-icon">
+      <span class="brand-name">Vocab Tiles Lab</span>
     </div>
-    <span id="netStatus" class="pill" role="status" aria-live="polite"></span>
+    <button id="netStatus" class="status-pill" type="button" data-state="ok">ออนไลน์</button>
   </header>
 
-  <main id="app">
-    <p class="loading">กำลังโหลด…</p>
-  </main>
+  <main id="app" class="container" aria-live="polite"></main>
+
+  <nav id="bottomNav" class="bottom-nav" aria-label="เมนูหลัก">
+    <button type="button" class="nav-btn" data-tab="decks">
+      <span class="nav-ico" aria-hidden="true">📚</span>
+      <span class="nav-lbl">คลังคำ</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="add">
+      <span class="nav-ico" aria-hidden="true">＋</span>
+      <span class="nav-lbl">เพิ่มคำ</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="play">
+      <span class="nav-ico" aria-hidden="true">🎮</span>
+      <span class="nav-lbl">เล่น</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="stats">
+      <span class="nav-ico" aria-hidden="true">📊</span>
+      <span class="nav-lbl">สถิติ</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="settings">
+      <span class="nav-ico" aria-hidden="true">⚙</span>
+      <span class="nav-lbl">ตั้งค่า</span>
+    </button>
+  </nav>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-  <noscript><p class="loading">กรุณาเปิดใช้งาน JavaScript เพื่อใช้แอปนี้</p></noscript>
+  <script src="./app.js" defer></script>
 </body>
 </html>
